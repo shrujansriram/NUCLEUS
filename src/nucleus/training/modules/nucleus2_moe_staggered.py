@@ -65,7 +65,7 @@ class Nucleus2MoEStaggeredTraining(nn.Module):
         output = self.model(batch.input)
         pairs = self._prediction_target_pairs(output.prediction, batch.target)
         data_loss = pooled_l1_loss(pairs)
-        physics_loss = self._continuity_loss(output.prediction, batch.target)
+        physics_loss = self._continuity_loss(output.prediction)
         loss = data_loss + self.settings.continuity_loss_weight * physics_loss + router_loss(
             output.moe_outputs, self.settings.load_balance_loss_weight, self.settings.z_loss_weight
         )
@@ -94,19 +94,14 @@ class Nucleus2MoEStaggeredTraining(nn.Module):
     def _next_window(self, window: FlashXBatch) -> FlashXBatch:
         return self.model(window).prediction.tail_time_window(self.settings.target_timesteps)
 
-    def _continuity_loss(self, prediction, target):
-        # Physics params + grid from target's config (shared between pred and target)
-        raw_target = self.model.normalizer.unnormalize(target.with_fields({"dfun": target.fields["dfun"]}))
-        physics = divfree_physics(raw_target)
-        grid = physics.grid
-
-        # Unnormalize predicted temperature and sdf to physical units for continuity_source
+    def _continuity_loss(self, prediction):
         raw_pred = self.model.normalizer.unnormalize(
             prediction.with_fields({
                 "dfun": prediction.fields["dfun"],
                 "temperature": prediction.fields["temperature"],
             })
         )
+        physics = divfree_physics(raw_pred)
         S = continuity_source(raw_pred.fields["temperature"], raw_pred.fields["dfun"], physics)
 
         # Normalize S to match div(u_pred): velocities have zero offset so div(v_norm) = div(v_phys) / vel_scale
@@ -114,7 +109,7 @@ class Nucleus2MoEStaggeredTraining(nn.Module):
         S_norm = S / vel_scale
 
         div_pred = divergence_centers_from_faces(
-            prediction.fields["velfacex"], prediction.fields["velfacey"], grid.dx, grid.dy)
+            prediction.fields["velfacex"], prediction.fields["velfacey"], physics.grid.dx, physics.grid.dy)
 
         residual = div_pred - S_norm
         return residual.pow(2).mean()
