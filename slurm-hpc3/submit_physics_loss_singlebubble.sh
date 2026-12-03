@@ -36,6 +36,7 @@ SPLIT_DIR=/share/crsp/lab/amowli/share/Bubbleml3/singlebubble-fc72-twall
 # NS and energy time derivatives are computed via autograd through the model's
 # time conditioning (not FDM between frames).  batch_size=4 accounts for the
 # ~2× memory overhead from create_graph=True in the autograd calls.
+# compile=false: torch.compile donated buffers are incompatible with create_graph=True.
 python scripts/train/train_nucleus2_moe_physics_loss.py \
     split_dir=$SPLIT_DIR \
     model_cfg.params.processor_blocks=12 \
@@ -52,4 +53,5 @@ python scripts/train/train_nucleus2_moe_physics_loss.py \
     training.continuity_loss_weight=1.0 \
     training.ns_loss_weight=0.01 \
     training.energy_loss_weight=0.01 \
+    compile=false \
     log_dir=/pub/shrujans/nucleus_logs
