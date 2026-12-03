@@ -35,6 +35,11 @@ loop:
   max_val_batches:
 
 training:
+  continuity_loss_weight: 0.0
+  # NS residual loss: penalizes u_t + u·∇u − Re⁻¹∇²u ≠ 0 (requires nucleus2_staggered_timed model)
+  ns_loss_weight: 0.0
+  # Energy equation loss: penalizes T_t + u·∇T − (Re·Pr)⁻¹∇²T ≠ 0 (requires nucleus2_staggered_timed model)
+  energy_loss_weight: 0.0
   load_balance_loss_weight: 1.0e-5
   z_loss_weight: 1.0e-5
   flip_probability: 0.5

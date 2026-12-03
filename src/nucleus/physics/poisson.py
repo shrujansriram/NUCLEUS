@@ -57,6 +57,38 @@ def curl_faces_from_nodes(center, dx, dy):
     return facex, facey
 
 
+def laplacian_centers(field: torch.Tensor, dx: float, dy: float) -> torch.Tensor:
+    """Cell-centered 5-point Laplacian d²f/dx² + d²f/dy² of a cell-centered field.
+
+    Uses replicate (zero-Neumann) padding on all four boundaries — an approximation
+    of the pool-boiling no-slip / outflow conditions that is adequate for physics
+    residual losses where boundary cells are a small fraction of the domain."""
+    padded = torch.nn.functional.pad(field, (1, 1, 1, 1), mode="replicate")
+    d2fdx2 = (padded[..., 1:-1, 2:] - 2.0 * field + padded[..., 1:-1, :-2]) / dx**2
+    d2fdy2 = (padded[..., 2:, 1:-1] - 2.0 * field + padded[..., :-2, 1:-1]) / dy**2
+    return d2fdx2 + d2fdy2
+
+
+def advect_centers(
+    scalar: torch.Tensor,
+    facex: torch.Tensor,
+    facey: torch.Tensor,
+    dx: float,
+    dy: float,
+) -> torch.Tensor:
+    """Cell-centered advection u·∇scalar.
+
+    Face velocities (facex: ``(..., H, W+1)``, facey: ``(..., H+1, W)``) are
+    averaged to cell centers; the scalar gradient is approximated with central
+    differences using replicate padding at the boundaries."""
+    u_cc = 0.5 * (facex[..., :-1] + facex[..., 1:])          # (..., H, W)
+    v_cc = 0.5 * (facey[..., :-1, :] + facey[..., 1:, :])    # (..., H, W)
+    padded = torch.nn.functional.pad(scalar, (1, 1, 1, 1), mode="replicate")
+    dsdx = (padded[..., 1:-1, 2:] - padded[..., 1:-1, :-2]) / (2.0 * dx)
+    dsdy = (padded[..., 2:, 1:-1] - padded[..., :-2, 1:-1]) / (2.0 * dy)
+    return u_cc * dsdx + v_cc * dsdy
+
+
 def _dct2_matrix(n: int, device, dtype) -> torch.Tensor:
     # Orthonormal DCT-II basis: C[k, i] = a(k) cos(pi (2i+1) k / (2n)), with
     # a(0) = sqrt(1/n) and a(k) = sqrt(2/n) otherwise. Its transpose is the inverse.
