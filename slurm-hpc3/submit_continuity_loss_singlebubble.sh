@@ -25,7 +25,7 @@ export WANDB_API_KEY=wandb_v1_Xnb1w1fjdLEJFkwurtlhXK9GKzK_YwZTsIyXTF9y8uYLstSDpJ
 
 # a directory made by boiling-data's scripts/split_dataset.py, holding the
 # statistics.json that its scripts/bubbleml_statistics.py wrote for the train cases
-SPLIT_DIR=/share/crsp/lab/amowli/share/Bubbleml3/singlebubble-fc72-twall
+SPLIT_DIR=/share/crsp/lab/amowli/share/Bubbleml3/singlebubble-twall-fc72-nov3
 
 python scripts/train/train_nucleus2_moe_continuity_loss.py \
     split_dir=$SPLIT_DIR \
